@@ -4,15 +4,42 @@
       {
         appimageTools,
         fetchurl,
-      }:
-        appimageTools.wrapType2 {
-          pname = "waywallen";
-          version = "0.2.6";
+        writeText,
+      }: let
+        pname = "waywallen";
+        version = "0.2.6";
 
-          src = fetchurl {
-            url = "https://github.com/waywallen/waywallen/releases/download/v0.2.6/waywallen-0.2.6-x86_64.AppImage";
-            hash = "sha256-SAUUJN6ldS4Pn2kOpTYMD9/gOsEM+lLKsZDdXF+ocnw=";
-          };
+        src = fetchurl {
+          url = "https://github.com/waywallen/waywallen/releases/download/v${version}/waywallen-${version}-x86_64.AppImage";
+          hash = "sha256-SAUUJN6ldS4Pn2kOpTYMD9/gOsEM+lLKsZDdXF+ocnw=";
+        };
+
+        contents = appimageTools.extract {
+          inherit pname version src;
+        };
+
+        desktopFile = writeText "org.waywallen.waywallen.desktop" ''
+          [Desktop Entry]
+          Type=Application
+          Name=Waywallen
+          GenericName=Wallpaper Manager
+          Comment=Wallpaper Manager for Linux
+          Exec=waywallen
+          Icon=org.waywallen.waywallen
+          Terminal=false
+          Categories=Graphics;Qt;
+          Keywords=wallpaper;pipewire;vulkan;
+          StartupNotify=true
+        '';
+      in
+        appimageTools.wrapType2 {
+          inherit pname version src;
+
+          extraInstallCommands = ''
+            install -Dm444 ${desktopFile} "$out/share/applications/org.waywallen.waywallen.desktop"
+            install -Dm444 ${contents}/usr/share/icons/hicolor/scalable/apps/org.waywallen.waywallen.svg \
+              "$out/share/icons/hicolor/scalable/apps/org.waywallen.waywallen.svg"
+          '';
         }
     ) {};
 
@@ -54,6 +81,7 @@
         makeWrapper,
         nasm,
         ninja,
+        patchelf,
         nspr,
         nss,
         pango,
@@ -277,6 +305,7 @@
             makeWrapper
             nasm
             ninja
+            patchelf
             pkg-config
             zip
           ];
@@ -346,17 +375,82 @@
             + " -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0";
           env.NIX_LDFLAGS = "--allow-shlib-undefined";
 
-          postFixup = ''
-            mkdir -p "$out/share/waywallen/plugins"
-            (
-              cd "$out"
-              zip -qr "$out/share/waywallen/plugins/org.waywallen.open-wallpaper-engine-${version}-linux-x86_64.zip" \
-                files.txt \
-                plugin.toml \
-                main.lua \
-                wallpaper_engine \
-                bin
-            )
+          preFixup = ''
+            bundleWaywallenPlugin() {
+              chmod -R u+w "$out"
+
+              bundleLibDir="$out/lib/waywallen-open-wallpaper-engine"
+              mkdir -p "$bundleLibDir"
+
+              find "$out/bin" -type f -print0 |
+                while IFS= read -r -d "" elf; do
+                  if isELF "$elf"; then
+                    ldd "$elf" || true
+                  fi
+                done |
+                sed -n \
+                  -e 's/^[[:space:]]*[^[:space:]]\+[[:space:]]*=>[[:space:]]*\(\/nix\/store\/[^[:space:]]*\).*/\1/p' \
+                  -e 's/^[[:space:]]*\(\/nix\/store\/[^[:space:]]*\)[[:space:]]*(.*/\1/p' |
+                sort -u |
+                while IFS= read -r libPath; do
+                  case "$(basename "$libPath")" in
+                    ld-linux-*|libc.so*|libdl.so*|libm.so*|libmvec.so*|libpthread.so*|librt.so*)
+                      ;;
+                    *)
+                      target="$bundleLibDir/$(basename "$libPath")"
+                      if [ ! -e "$target" ]; then
+                        cp -L "$libPath" "$target"
+                        chmod u+w "$target"
+                      fi
+                      ;;
+                  esac
+                done
+
+              cp -fL ${lib.getLib vulkan-loader}/lib/libvulkan.so.1 "$bundleLibDir/libvulkan.so.1"
+              cp -fL ${lib.getLib vulkan-loader}/lib/libvulkan.so "$bundleLibDir/libvulkan.so"
+              chmod u+w "$bundleLibDir"/libvulkan.so*
+
+              find "$bundleLibDir" -type f -print0 |
+                while IFS= read -r -d "" elf; do
+                  if isELF "$elf"; then
+                    patchelf --set-rpath '$ORIGIN' "$elf"
+                  fi
+                done
+
+              find "$out/bin" -type f -print0 |
+                while IFS= read -r -d "" elf; do
+                  if isELF "$elf"; then
+                    case "$elf" in
+                      "$out"/bin/weweb/*)
+                        patchelf --set-rpath '$ORIGIN/../../lib/waywallen-open-wallpaper-engine:$ORIGIN' "$elf"
+                        ;;
+                      *)
+                        patchelf --set-rpath '$ORIGIN/../lib/waywallen-open-wallpaper-engine' "$elf"
+                        ;;
+                    esac
+                  fi
+                done
+
+              find "$bundleLibDir" -type f -printf '%P\n' |
+                sort |
+                sed 's#^#lib/waywallen-open-wallpaper-engine/#' >> "$out/files.txt"
+
+              mkdir -p "$out/share/waywallen/plugins"
+              pluginZip="org.waywallen.open-wallpaper-engine-${version}-linux-x86_64.zip"
+              (
+                cd "$out"
+                zip -qr "$out/share/waywallen/plugins/$pluginZip" \
+                  files.txt \
+                  plugin.toml \
+                  main.lua \
+                  wallpaper_engine \
+                  lib \
+                  bin
+              )
+              ln -s "share/waywallen/plugins/$pluginZip" "$out/$pluginZip"
+            }
+
+            postFixupHooks+=(bundleWaywallenPlugin)
           '';
 
           meta = {
