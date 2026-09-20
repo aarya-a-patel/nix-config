@@ -70,6 +70,11 @@ in {
       inherit (config.programs.zen-browser) policies enablePrivateDesktopEntry;
     };
 
+    # Helium uses Chromium's component hint to locate the separately packaged CDM.
+    xdg.configFile."net.imput.helium/WidevineCdm/latest-component-updated-widevine-cdm".text = builtins.toJSON {
+      Path = "${pkgs.widevine-cdm}/share/google/chrome/WidevineCdm";
+    };
+
     xdg.mimeApps.defaultApplications = let
       browser = "zen-stable.desktop";
     in {

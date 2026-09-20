@@ -13,7 +13,10 @@
       indie-wiki-buddy
     ];
   in {
-    programs.chromium.enable = true;
+    programs.chromium = {
+      enable = true;
+      package = pkgs.chromium.override {enableWideVine = true;};
+    };
     programs.firefox = {
       enable = true;
       configPath = ".mozilla/firefox";
