@@ -1,0 +1,21 @@
+diff --git a/src/cc/cc-ctrl.c b/src/cc/cc-ctrl.c
+index 5b0dd54..c26b78b 100644
+--- a/src/cc/cc-ctrl.c
++++ b/src/cc/cc-ctrl.c
+@@ -538,12 +538,14 @@ cc_ctrl_handle_received_msg (gpointer                    userdata,
+ static void
+ cc_ctrl_close_connection (CcCtrl *ctrl, GError *error)
+ {
+-  /* avoid multiple calls */
++  /* Avoid recursive teardown when end_stream calls back into cc_ctrl_finish. */
+   if (ctrl->state == CC_CTRL_STATE_ERROR)
+     return;
+ 
+-  ctrl->closure->end_stream (ctrl->closure->userdata, error);
+   ctrl->state = CC_CTRL_STATE_ERROR;
++
++  if (ctrl->closure && ctrl->closure->end_stream)
++    ctrl->closure->end_stream (ctrl->closure->userdata, error);
+ }
+ 
+ void
