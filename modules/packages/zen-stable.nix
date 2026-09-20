@@ -10,7 +10,7 @@
         curl,
         dbus-glib,
         fetchzip,
-        ffmpeg_9,
+        ffmpeg_8,
         gtk3,
         lib,
         libGL,
@@ -77,7 +77,7 @@
             alsa-lib
             curl
             dbus-glib
-            ffmpeg_9
+            ffmpeg_8
             gtk3
             libGL
             libva
@@ -88,15 +88,18 @@
 
           desktopItems = [desktopItem];
 
+          # Gecko 153 loads FFmpeg 8 dynamically; keep it available even unwrapped.
+          runtimeDependencies = [(lib.getLib ffmpeg_8)];
+
           passthru = {
             applicationName = "Zen Browser";
             binaryName = pname;
             libName = libName;
             gtk3 = gtk3;
-            ffmpegSupport = true;
-            pipewireSupport = true;
-            alsaSupport = true;
-            gssSupport = true;
+            withFFmpeg = true;
+            withPipewire = true;
+            withALSA = true;
+            withGSSAPI = true;
           };
 
           installPhase = ''
