@@ -1,5 +1,9 @@
 {config, ...}: {
-  config.flake.modules.homeManager.hyprland = {pkgs, ...}: let
+  config.flake.modules.homeManager.hyprland = {
+    lib,
+    pkgs,
+    ...
+  }: let
     mod = "SUPER";
     hyprland-target = "wayland-wm@hyprland.desktop.service";
 
@@ -176,6 +180,11 @@
 
     programs.ashell = {
       enable = true;
+      package = pkgs.ashell.overrideAttrs (old:
+        lib.optionalAttrs (old.version == "0.11.0") {
+          # The Rust setup hook requires system AWS-LC, missing from this package.
+          buildInputs = (old.buildInputs or []) ++ [pkgs.aws-lc];
+        });
       systemd = {
         enable = false;
       };

@@ -20,7 +20,7 @@ in {
           enable = true;
           dockerCompat = true;
         };
-        virtualisation.containers.registries.search = ["docker.io"];
+        virtualisation.containers.registries.settings.unqualified-search-registries = ["docker.io"];
         environment.systemPackages = [pkgs.podman-compose];
       })
 
