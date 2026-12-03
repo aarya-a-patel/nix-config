@@ -69,6 +69,9 @@ in {
     hardware.enableAllFirmware = true;
     services.fwupd.enable = true;
 
+    # Allow activation's burst of NSS service restarts without hitting the start limit.
+    systemd.services.nscd.unitConfig.StartLimitBurst = 20;
+
     system.autoUpgrade = {
       enable = true;
       flake = inputs.self.outPath;

@@ -31,6 +31,38 @@ in {
           ];
 
         networking.hostName = "aap-nix-desktop";
+        # Expose both connected NVIDIA displays as independent stereo sinks.
+        environment.etc."alsa-card-profile/desktop-hdmi.conf".text = ''
+          [General]
+          auto-profiles = yes
+
+          [Mapping hdmi-stereo]
+          description = C32JG5x
+          device-strings = hdmi:%f
+          paths-output = hdmi-output-0
+          channel-map = left,right
+          direction = output
+
+          [Mapping hdmi-stereo-extra1]
+          description = MSI G2422C
+          device-strings = hdmi:%f,1
+          paths-output = hdmi-output-1
+          channel-map = left,right
+          direction = output
+
+          [Profile output:dual-hdmi]
+          description = Both monitors (stereo)
+          output-mappings = hdmi-stereo hdmi-stereo-extra1
+          priority = 10000
+        '';
+        services.pipewire.wireplumber.extraConfig."51-desktop-hdmi" = {
+          "monitor.alsa.rules" = [
+            {
+              matches = [{"device.name" = "alsa_card.pci-0000_01_00.1";}];
+              actions.update-props."device.profile-set" = "/etc/alsa-card-profile/desktop-hdmi.conf";
+            }
+          ];
+        };
         xdg.portal.extraPortals = lib.mkForce (with pkgs; [
           xdg-desktop-portal-gtk
           xdg-desktop-portal-cosmic
