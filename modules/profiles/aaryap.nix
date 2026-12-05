@@ -139,6 +139,70 @@ in {
     };
 
     programs.home-manager.enable = true;
+    services.easyeffects = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+      enable = true;
+      preset = "microphone-voice";
+      extraPresets.microphone-noise-reduction.input = {
+        blocklist = [];
+        plugins_order = ["rnnoise#0"];
+        "rnnoise#0" = {
+          bypass = false;
+          "enable-vad" = false;
+          "input-gain" = 0.0;
+          "model-path" = "";
+          "output-gain" = 0.0;
+          release = 20.0;
+          "vad-thres" = 50.0;
+          wet = 0.0;
+        };
+      };
+      extraPresets.microphone-voice.input = {
+        blocklist = [];
+        plugins_order = ["rnnoise#0" "filter#0" "compressor#0" "limiter#0"];
+        "rnnoise#0" =
+          config.services.easyeffects.extraPresets.microphone-noise-reduction.input."rnnoise#0"
+          // {"enable-vad" = true;};
+        "filter#0" = {
+          bypass = false;
+          type = "High-pass";
+          mode = "BWC (BT)";
+          "equal-mode" = "IIR";
+          slope = "x1";
+          decramp = "Off";
+          frequency = 80.0;
+        };
+        "compressor#0" = {
+          bypass = false;
+          mode = "Downward";
+          threshold = -18.0;
+          ratio = 2.0;
+          attack = 10.0;
+          release = 120.0;
+          knee = -6.0;
+          makeup = 2.0;
+          "hpf-mode" = "Off";
+          "lpf-mode" = "Off";
+          sidechain = {
+            type = "Feed-forward";
+            mode = "RMS";
+            source = "Middle";
+            "stereo-split-source" = "Left/Right";
+          };
+        };
+        "limiter#0" = {
+          bypass = false;
+          mode = "Herm Thin";
+          oversampling = "None";
+          dithering = "None";
+          "sidechain-type" = "Internal";
+          "gain-boost" = false;
+          threshold = -1.0;
+          lookahead = 5.0;
+          attack = 5.0;
+          release = 20.0;
+        };
+      };
+    };
     services.tailscale-systray.enable = pkgs.stdenv.hostPlatform.isLinux;
     systemd.user.startServices = "sd-switch";
     home.stateVersion = "25.05";

@@ -31,6 +31,11 @@ in {
           ];
 
         networking.hostName = "aap-nix-desktop";
+        # Run the desktop audio graph at the ALC897 headphone DAC's maximum rate.
+        services.pipewire.extraConfig.pipewire."92-screen-share-stability"."context.properties" = {
+          "default.clock.rate" = lib.mkForce 192000;
+          "default.clock.allowed-rates" = lib.mkForce [192000];
+        };
         # Expose both connected NVIDIA displays as independent stereo sinks.
         environment.etc."alsa-card-profile/desktop-hdmi.conf".text = ''
           [General]
